@@ -1,39 +1,39 @@
 <!DOCTYPE html>
-<html lang="zh">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ESP32 状态</title>
-<style>
-  *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;
-       padding:16px;background:#0f1115;color:#e8eaed;line-height:1.6;-webkit-text-size-adjust:100%}
-  h1{font-size:19px;margin:0 0 3px}
-  .sub{color:#8b929d;font-size:13px;margin-bottom:16px}
-  .card{background:#1a1e26;border-radius:14px;padding:15px 17px;margin-bottom:12px}
-  .row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;
-       border-bottom:1px solid #262c36;font-size:14px;gap:10px}
-  .row:last-child{border-bottom:0}
-  .k{color:#9aa2ad;flex-shrink:0}
-  .v{font-family:ui-monospace,Menlo,Consolas,monospace;color:#a5e8a5;font-size:13px;
-     text-align:right;word-break:break-all;max-width:65%}
-  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:#555}
-  .on{background:#4ade80;box-shadow:0 0 8px #4ade80}
-  .off{background:#f87171;box-shadow:0 0 8px #f87171}
-  .wait{background:#fbbf24}
-  .big{font-size:26px;font-weight:700;color:#4ade80;font-family:ui-monospace,monospace}
-  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-  .stat{background:#1a1e26;border-radius:14px;padding:14px 16px;text-align:center}
-  .stat .l{color:#8b929d;font-size:12px;margin-bottom:5px}
-  .foot{color:#6b7280;font-size:12px;margin-top:14px;text-align:center}
-</style>
-</head>
-<body>
-<h1>ESP32-S3 状态</h1>
-<div class="sub" id="sub">加载中...</div>
+<html 朗="卡片">html lang="zh">
+头head>head>
+<meta charset="utf-8">meta charset="utf-8">
+<meta name="viewport" content="宽度=设备宽度，初始尺度=1">meta name="viewport" content="width=device-width, initial-scale=1">
+ESP32状态title>ESP32 状态</title>
+<style>style>
+*{框尺寸:边框框}{box-sizing:border-box}
+body{font-family:system-ui，-apple-system，PingFang SC，Microsoft YaHei，sans-serif；margin:0；body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;
+padding:16px；背景:#0f1115；颜色:#e8eaed；线高:1.6；-webkit-文本大小调整:100%}padding:16px;background:#0f1115;color:#e8eaed;line-height:1.6;-webkit-text-size-adjust:100%}
+h1{font-size:19px；margin:0 0 3px}h1{font-size:19px;margin:0 0 3px}
+  .sub{color:#8b929d;font-size:13px;margin-bottom:16px}sub{color:#8b929d;font-size:13px;margin-bottom:16px}
+.card{背景:#1a1e26；边缘半径:14px；padding:15px 17px；边缘底部:12px}card{background:#1a1e26;border-radius:14px;padding:15px 17px;margin-bottom:12px}
+.row{display:flex；justify-content:space-between；align-items:center；padding:9px 0；row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;
+边框底部:1px solid #262c36；字体大小:14px；间距:10px}border-bottom:1px solid #262c36;font-size:14px;gap:10px}
+  .row:last-child{border-bottom:0}row:last-child{border-bottom:0}
+  .k{color:#9aa2ad;flex-shrink:0}k{color:#9aa2ad;flex-shrink:0}
+  .v{font-family:ui-monospace,Menlo,Consolas,monospace;color:#a5e8a5;font-size:13px;v{font-family:ui-monospace,Menlo,Consolas,monospace;color:#a5e8a5;font-size:13px;
+文本对齐:右；断字:全部断开；最大宽度:65%}text-align:right;word-break:break-all;max-width:65%}
+.dot{display:inline-block；width:9px；height:9px；border-radius:50%；margin-right:7px；背景:#555}dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:#555}
+.on{背景:#4ade80；框影:0 0 8px #4ade80}on{background:#4ade80;box-shadow:0 0 8px #4ade80}
+.off{背景:#f87171；框影:0 0 8px #f87171}off{background:#f87171;box-shadow:0 0 8px #f87171}
+.wait{背景:#fbbf24}wait{background:#fbbf24}
+  .big{font-size:26px;font-weight:700;color:#4ade80;font-family:ui-monospace,monospace}big{font-size:26px;font-weight:700;color:#4ade80;font-family:ui-monospace,monospace}
+.grid{显示:grid；grid-template-columns:1fr 1fr；间距:12px}grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.stat{背景:#1a1e26；边缘半径:14px；padding:14px 16px；文本对齐:中心}stat{background:#1a1e26;border-radius:14px;padding:14px 16px;text-align:center}
+.stat.l{color:#8b929d；font-size:12px；margin-bottom:5px}stat .l{color:#8b929d;font-size:12px;margin-bottom:5px}
+  .foot{color:#6b7280;font-size:12px;margin-top:14px;text-align:center}foot{color:#6b7280;font-size:12px;margin-top:14px;text-align:center}
+</style>style>
+</head>head>
+<body>body>
+<h1>ESP32-S3 状态</h1>h1>ESP32-S3 状态</h1>
+<div class="sub" id="sub">加载中...</div>div class="sub" id="sub">加载中...</div>
 
-<div class="card">
-  <div class="row"><span class="k"><span class="dot" id="dot"></span>状态</span>
+<div class="card">div class="card">
+一种状态下的状态<div 班级="排"><跨度 班级="k"><跨度 班级="点" 身份证件="点"></跨度>状态</跨度>
     <span class="v" id="s_status">-</span></div>
   <div class="row"><span class="k">信号</span><span class="v" id="s_rssi">-</span></div>
 </div>
