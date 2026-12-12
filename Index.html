@@ -57,7 +57,10 @@ const CDNS = [
   'https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js'
 ];
-/* 双 broker：板子会在 hivemq / emqx 之间自动切，页面两边都试 */
+
+/* 2026-12-12 修复：两个 broker 同时连、交替发命令。
+   之前是「先连 hivemq，没应答 3 次再切 emqx」，板子挂在 emqx 时要等 30~40 秒，
+   看起来就像页面没反应。现在两边都连着，10 秒内必有一边回话。 */
 const BROKERS = [
   {n:'hivemq', u:'wss://broker.hivemq.com:8884/mqtt'},
   {n:'emqx',   u:'wss://broker.emqx.io:8084/mqtt'}
@@ -67,104 +70,106 @@ const TOKEN = 'c696fb7fb410';
 const CMD_TOPIC = 'dsh/' + DEV + '/cmd';
 const RESP_TOPIC = 'dsh/' + DEV + '/resp';
 
-let bi = 0, client = null, connected = false, miss = 0, lastSwitch = 0, connFail = 0;
+let clients = [null, null];
+let ready   = [false, false];
+let round = 0, miss = 0;
 const pending = {};
 
 function setDot(c){ document.getElementById('dot').className = 'dot ' + c; }
 function setSub(t){ document.getElementById('sub').textContent = t; }
 
 function loadLib(i){
-  if (i >= CDNS.length) {
-    setSub('MQTT 库加载失败，请换网络重试');
-    return;
-  }
+  if (i >= CDNS.length) { setSub('MQTT 库加载失败，请换网络重试'); return; }
   const s = document.createElement('script');
   s.src = CDNS[i];
-  s.onload = function(){ connect(); };
-  s.onerror = function(){ loadLib(i+1); };
+  s.onload = function(){ connectAll(); };
+  s.onerror = function(){ loadLib(i + 1); };
   document.head.appendChild(s);
 }
 loadLib(0);
 
-function connect(){
-  if (client) { try { client.end(true); } catch(e){} client = null; }
-  connected = false;
-  const b = BROKERS[bi];
-  setDot('wait');
-  setSub('连接 ' + b.n + ' …');
+function connectAll(){
+  for (let i = 0; i < BROKERS.length; i++) connectOne(i);
+}
+
+function connectOne(i){
+  const b = BROKERS[i];
+  if (clients[i]) { try { clients[i].end(true); } catch(e){} clients[i] = null; }
+  ready[i] = false;
   const c = mqtt.connect(b.u, {
-    clientId: 'view-' + Math.random().toString(16).slice(2,10),
+    clientId: 'view-' + Math.random().toString(16).slice(2, 10),
     reconnectPeriod: 0,
     connectTimeout: 12000,
     clean: true
   });
-  client = c;
+  clients[i] = c;
   c.on('connect', function(){
-    if (client !== c) return;
-    connected = true; miss = 0; connFail = 0; setDot('on');
-    setSub('已连接 · ' + b.n + ' · 每 10 秒刷新');
+    if (clients[i] !== c) return;
+    ready[i] = true;
     c.subscribe(RESP_TOPIC, {qos:1});
+    updateSub();
     refresh();
   });
-  c.on('message', function(t, p){
-    let d; try { d = JSON.parse(p.toString()); } catch(e){ return; }
-    if (d && d.id && pending[d.id]) { const cb = pending[d.id]; delete pending[d.id]; cb(d); }
-  });
-  c.on('error', function(){
-    if (client !== c) return;
-    connected = false; setDot('off');
-    connFail++;
-    if (connFail >= 2) switchBroker('连接失败');
-  });
-  c.on('close', function(){
-    if (client !== c) return;
-    connected = false; setDot('off');
-    connFail++;
-    if (connFail >= 2) { switchBroker('连接断开'); return; }
-    setTimeout(function(){ if (client === c && !connected) connect(); }, 3000);
-  });
+  c.on('message', onMsg);
+  c.on('error', function(){ if (clients[i] === c) { ready[i] = false; retry(i, c); } });
+  c.on('close',  function(){ if (clients[i] === c) { ready[i] = false; retry(i, c); } });
 }
 
-function switchBroker(why){
-  const now = Date.now();
-  if (now - lastSwitch < 20000) return;   /* 防抖：20 秒内不重复切 */
-  lastSwitch = now;
-  bi = (bi + 1) % BROKERS.length;
-  for (const k in pending) delete pending[k];
-  setSub('板子没应答，切换服务器 → ' + BROKERS[bi].n);
-  setTimeout(connect, 500);
+function retry(i, c){
+  setTimeout(function(){ if (clients[i] === c) connectOne(i); }, 5000);
+}
+
+function onMsg(t, p){
+  let d; try { d = JSON.parse(p.toString()); } catch(e) { return; }
+  if (d && d.id && pending[d.id]) { const cb = pending[d.id]; delete pending[d.id]; cb(d); }
+}
+
+function okCount(){ return (ready[0] ? 1 : 0) + (ready[1] ? 1 : 0); }
+
+function updateSub(){
+  const names = [];
+  for (let i = 0; i < BROKERS.length; i++) if (ready[i]) names.push(BROKERS[i].n);
+  setSub(names.length ? ('已连接 · ' + names.join(' + ') + ' · 每 10 秒刷新') : '连接服务器…');
 }
 
 function ask(cmd, code, cb){
-  if (!client || !connected) { cb(null); return; }
-  const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  const id = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   pending[id] = cb;
-  setTimeout(function(){ if (pending[id]) { delete pending[id]; cb(null); } }, 9000);
-  try {
-    client.publish(CMD_TOPIC, JSON.stringify({t:TOKEN, id:id, cmd:cmd, code:code}), {qos:1});
-  } catch(e) { delete pending[id]; cb(null); }
+  setTimeout(function(){ if (pending[id]) { delete pending[id]; cb(null); } }, 8000);
+  const order = (round % 2 === 0) ? [0, 1] : [1, 0];
+  for (let k = 0; k < order.length; k++) {
+    const i = order[k];
+    if (ready[i] && clients[i]) {
+      try {
+        clients[i].publish(CMD_TOPIC, JSON.stringify({t:TOKEN, id:id, cmd:cmd, code:code}), {qos:1});
+        return;
+      } catch(e) { /* 换下一个 broker */ }
+    }
+  }
+  delete pending[id];
+  cb(null);
 }
 
 function refresh(){
-  if (!client || !connected) return;
+  if (okCount() === 0) { setDot('off'); return; }
+  round++;
   ask('status', null, function(d){
     if (!d) {
       miss++;
       setDot('off');
-      if (miss === 1) setSub('板子未响应（' + BROKERS[bi].n + '）…');
-      if (miss >= 3) switchBroker('无响应');
+      setSub(miss >= 2 ? '板子没应答，等它上线…' : '重试中…');
       return;
     }
     miss = 0;
     setDot('on');
-    setSub('已连接 · ' + BROKERS[bi].n + ' · 每 10 秒刷新');
+    updateSub();
     const st = d.out || '';
     document.getElementById('s_status').textContent = st;
     const up = st.match(/up_s=(\d+)/);
     if (up) {
-      const s = parseInt(up[1]);
+      const sec = parseInt(up[1]);
       document.getElementById('s_up').textContent =
-        Math.floor(s/3600) + ' 小时 ' + Math.floor(s%3600/60) + ' 分';
+        Math.floor(sec/3600) + ' 小时 ' + Math.floor(sec%3600/60) + ' 分';
     }
     const r = st.match(/rssi=(-?\d+)/);
     if (r) document.getElementById('s_rssi').textContent = r[1] + ' dBm';
@@ -172,7 +177,7 @@ function refresh(){
     if (mm) document.getElementById('s_mem').textContent = (mm[1]/1048576).toFixed(1) + ' MB';
     document.getElementById('s_time').textContent = new Date().toLocaleTimeString();
     ask('eval', "import esp32;print(esp32.mcu_temperature())", function(t){
-      if (t && t.out) document.getElementById('s_temp').textContent = (t.out.match(/-?\d+/)||[''])[0] + 'C';
+      if (t && t.out) document.getElementById('s_temp').textContent = (t.out.match(/-?\d+/) || [''])[0] + 'C';
     });
     ask('eval', "import machine;print(machine.reset_cause())", function(t){
       if (t && t.out) document.getElementById('s_reset').textContent = t.out;
