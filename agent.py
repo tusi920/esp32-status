@@ -67,10 +67,16 @@ def _handle(c, msg):
         m = json.loads(msg)
     except Exception:
         return
-    if m.get("t") != mqcfg.TOKEN:
-        return
     oid = m.get("id", 0)
     cmd = m.get("cmd", "")
+    # 只读命令用公开 token；eval/reboot 必须 admin token
+    if cmd in ("ping", "status"):
+        if m.get("t") != mqcfg.TOKEN:
+            return
+    else:
+        if m.get("t") != mqcfg.ADMIN:
+            _send(c, oid, False, "readonly: '%s' needs admin token" % cmd)
+            return
     try:
         if cmd == "ping":
             _send(c, oid, True, "pong")
